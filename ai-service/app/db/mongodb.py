@@ -1,13 +1,10 @@
-import os
 import certifi
 from contextlib import asynccontextmanager
 from motor.motor_asyncio import AsyncIOMotorClient
-from dotenv import load_dotenv
+from app.config.settings import settings
 
-load_dotenv()
-
-MONGODB_URI = os.getenv("MONGODB_URI") or "mongodb://localhost:27017"
-DATABASE_NAME = os.getenv("MONGODB_DATABASE") or os.getenv("MONGODB_DB_NAME") or "nexfolio"
+MONGODB_URI = settings.mongodb_uri
+DATABASE_NAME = settings.mongodb_database
 
 _client = None
 _database = None
@@ -120,6 +117,37 @@ async def ensure_db_indexes():
         # 4. Portfolios index
         await db.portfolios.create_index(
             [("user_id", 1), ("created_at", -1)],
+            background=True
+        )
+        # 5. Users unique uid index
+        await db.users.create_index(
+            [("uid", 1)],
+            unique=True,
+            background=True
+        )
+        # 6. Watchlists index
+        await db.watchlists.create_index(
+            [("user_id", 1)],
+            background=True
+        )
+        # 7. Notifications index
+        await db.notifications.create_index(
+            [("user_id", 1), ("created_at", -1)],
+            background=True
+        )
+        # 8. Predictions index
+        await db.predictions.create_index(
+            [("user_id", 1), ("created_at", -1)],
+            background=True
+        )
+        # 9. Portfolio reports index
+        await db.portfolio_reports.create_index(
+            [("user_id", 1), ("portfolio_id", 1)],
+            background=True
+        )
+        # 10. Audit logs index
+        await db.audit_logs.create_index(
+            [("user_id", 1), ("timestamp", -1)],
             background=True
         )
     except Exception as exc:

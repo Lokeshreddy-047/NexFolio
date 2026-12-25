@@ -83,7 +83,7 @@ def test_timeline_performance_and_snapshot_checkpoint(client, user1_headers):
     port_id = create_res.json()["id"]
 
     # 2. Add holding
-    client.post(
+    hold_res = client.post(
         "/api/v1/holdings",
         json={
             "portfolio_id": port_id,
@@ -94,12 +94,14 @@ def test_timeline_performance_and_snapshot_checkpoint(client, user1_headers):
         },
         headers=user1_headers
     )
+    assert hold_res.status_code == 201
+    expected_value = hold_res.json()["current_value"]
 
     # 3. Create an explicit snapshot checkpoint (force_new=True)
     snap_res = client.post(f"/api/v1/portfolios/{port_id}/snapshots", headers=user1_headers)
     assert snap_res.status_code == 201
     snap_data = snap_res.json()
-    assert snap_data["total_value"] == 155000.0
+    assert snap_data["total_value"] == expected_value
     assert snap_data["invested_capital"] == 140000.0
 
     # 4. Check timeline performance endpoint

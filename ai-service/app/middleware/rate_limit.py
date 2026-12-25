@@ -1,5 +1,8 @@
 import time
 import asyncio
+import hashlib
+import re
+from uuid import uuid4
 from collections import defaultdict
 from typing import Dict, List, Tuple, Optional
 from fastapi import Request, Response, status
@@ -40,7 +43,13 @@ class SlidingWindowRateLimiter(BaseHTTPMiddleware):
         self.ml_prefixes = (
             "/api/v1/intelligence",
             "/api/v1/explain",
-            "/api/v1/risk/predict",
+            "/api/v1/risk",
+            "/api/v1/predict-risk",
+            "/api/v1/explain-risk",
+            "/api/v1/recommendations",
+        )
+        self._ml_portfolio_pattern = re.compile(
+            r"^/api/v1/portfolios/[^/]+/(intelligence|simulate|analytics|monte-carlo|crisis-simulation)(/|$)"
         )
         self._redis = None
         if settings.redis_url and aioredis is not None:
@@ -57,14 +66,20 @@ class SlidingWindowRateLimiter(BaseHTTPMiddleware):
     def _is_ml_route(self, path: str) -> bool:
         if "/report" in path or "/what-if" in path:
             return True
-        return any(path.startswith(prefix) for prefix in self.ml_prefixes)
+        if self._ml_portfolio_pattern.match(path):
+            return True
+        return any(
+            path == prefix or path.startswith(f"{prefix}/")
+            for prefix in self.ml_prefixes
+        )
 
     def _get_client_key(self, request: Request) -> str:
         # Prefer authenticated user ID from Authorization header
         auth_header = request.headers.get("Authorization", "")
         if auth_header.startswith("Bearer "):
             token_part = auth_header.replace("Bearer ", "").strip()
-            return f"user:{hash(token_part)}"
+            token_hash = hashlib.sha256(token_part.encode()).hexdigest()[:16]
+            return f"user:{token_hash}"
 
         client_host = request.client.host if request.client else "unknown"
 
@@ -102,7 +117,8 @@ class SlidingWindowRateLimiter(BaseHTTPMiddleware):
             return False, 0, retry_after
 
         pipe = self._redis.pipeline()
-        pipe.zadd(redis_key, {str(now): now})
+        member_key = f"{now}:{uuid4().hex[:8]}"
+        pipe.zadd(redis_key, {member_key: now})
         pipe.expire(redis_key, int(window) + 10)
         await pipe.execute()
 

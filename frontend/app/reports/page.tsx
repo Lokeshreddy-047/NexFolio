@@ -357,11 +357,14 @@ export default function ReportsPage() {
   // Advance Tax Installment Schedule (Section 208/234C)
   const advanceTaxSchedule = useMemo(() => {
     const totalTax = simulatedPostHarvestTax;
+    const yearMatch = selectedTaxYear.match(/(\d{4})/);
+    const startYear = yearMatch ? parseInt(yearMatch[1], 10) : 2026;
+    const endYear = startYear + 1;
     return [
       {
         quarter: "Q1",
         label: "First Installment",
-        dueDate: "15-Jun-2025",
+        dueDate: `15-Jun-${startYear}`,
         percentage: 15,
         cumulativeAmount: totalTax * 0.15,
         installmentAmount: totalTax * 0.15,
@@ -370,7 +373,7 @@ export default function ReportsPage() {
       {
         quarter: "Q2",
         label: "Second Installment",
-        dueDate: "15-Sep-2025",
+        dueDate: `15-Sep-${startYear}`,
         percentage: 45,
         cumulativeAmount: totalTax * 0.45,
         installmentAmount: totalTax * 0.30,
@@ -379,7 +382,7 @@ export default function ReportsPage() {
       {
         quarter: "Q3",
         label: "Third Installment",
-        dueDate: "15-Dec-2025",
+        dueDate: `15-Dec-${startYear}`,
         percentage: 75,
         cumulativeAmount: totalTax * 0.75,
         installmentAmount: totalTax * 0.30,
@@ -388,14 +391,14 @@ export default function ReportsPage() {
       {
         quarter: "Q4",
         label: "Fourth Installment",
-        dueDate: "15-Mar-2026",
+        dueDate: `15-Mar-${endYear}`,
         percentage: 100,
         cumulativeAmount: totalTax * 1.00,
         installmentAmount: totalTax * 0.25,
         isPast: false,
       },
     ];
-  }, [simulatedPostHarvestTax]);
+  }, [simulatedPostHarvestTax, selectedTaxYear]);
 
   const currentPortfolio = portfolios.find(p => p.id === selectedPortfolioId);
   const activePortfolioName =
@@ -423,7 +426,7 @@ export default function ReportsPage() {
           <Header title="Reports & Tax Intelligence" />
         </div>
 
-        <main className="flex-1 p-4 lg:p-8 space-y-6 max-w-[1400px] w-full mx-auto">
+        <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-8 pb-24 lg:pb-8 space-y-6 max-w-[1400px] w-full mx-auto">
           {/* Printable Official Institutional Letterhead (Visible only on print/PDF export) */}
           <div className="print-only mb-8 pb-5 border-b-2 border-slate-900 dark:border-slate-700 text-slate-950 dark:text-slate-100 break-inside-avoid">
             {/* Top Masthead Row: Brand Emblem + Document Classification */}
@@ -543,10 +546,7 @@ export default function ReportsPage() {
                   </label>
                   <select
                     value={selectedTaxYear}
-                    onChange={e => {
-                      setSelectedTaxYear(e.target.value);
-                      loadTaxReport(selectedPortfolioId, e.target.value);
-                    }}
+                    onChange={e => setSelectedTaxYear(e.target.value)}
                     className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700/80 text-xs text-emerald-300 font-mono focus:outline-none focus:border-emerald-500 transition-colors shadow-inner"
                   >
                     <option value="Tax Year 2026-27">Tax Year 2026-27 · Income-tax Act, 2025</option>

@@ -107,9 +107,15 @@ async def update_existing_holding(
             detail="Holding record not found or access denied."
         )
 
-    updated = await update_holding(holding_id, user_id=current_user.uid, update_data=payload.model_dump())
+    updated = await update_holding(
+        holding_id,
+        user_id=current_user.uid,
+        update_data=payload.model_dump(exclude_unset=True, exclude_none=True),
+    )
     raw_holdings = await get_holdings_by_portfolio(existing["portfolio_id"], user_id=current_user.uid)
-    computed_holdings, _, _, _, _ = compute_holdings_metrics(raw_holdings)
+    symbols = [h.get("symbol", "") for h in raw_holdings if h.get("symbol")]
+    live_quotes = await market_data_manager.get_batch_quotes(symbols) if symbols else {}
+    computed_holdings, _, _, _, _ = compute_holdings_metrics(raw_holdings, quotes=live_quotes)
 
     for h in computed_holdings:
         if h.id == holding_id:

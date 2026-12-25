@@ -1,5 +1,7 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from app.dependencies.auth import get_current_user
+from app.schemas.user import UserPrincipal
 from app.schemas.portfolio_request import PortfolioRequest
 
 router = APIRouter()
@@ -38,7 +40,10 @@ def generate_recommendations(portfolio: dict) -> list[str]:
 
 
 @router.post("/recommendations", tags=["Recommendations"])
-async def recommendations(payload: PortfolioRequest):
+async def recommendations(
+    payload: PortfolioRequest,
+    current_user: UserPrincipal = Depends(get_current_user),
+):
     portfolio = payload.model_dump()
     recs = generate_recommendations(portfolio)
     return {

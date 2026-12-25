@@ -1,3 +1,4 @@
+import asyncio
 import re
 import hashlib
 import time
@@ -213,6 +214,7 @@ class LiveNewsAggregator:
         self._cache: List[NewsItem] = []
         self._last_fetch_time: float = 0.0
         self._cache_ttl_seconds: float = 60.0
+        self._lock = asyncio.Lock()
 
     @staticmethod
     def _clean_text(raw_html: Optional[str]) -> str:
@@ -365,9 +367,10 @@ class LiveNewsAggregator:
 
     async def fetch_live_news(self, force_refresh: bool = False) -> List[NewsItem]:
         """Fetches live RSS feeds asynchronously with strict timeouts and caching."""
-        now = time.time()
-        if not force_refresh and self._cache and (now - self._last_fetch_time < self._cache_ttl_seconds):
-            return self._cache
+        async with self._lock:
+            now = time.time()
+            if not force_refresh and self._cache and (now - self._last_fetch_time < self._cache_ttl_seconds):
+                return list(self._cache)
 
         items_collected: List[NewsItem] = []
         headers = {
@@ -457,12 +460,11 @@ class LiveNewsAggregator:
                 seen_ids.add(item.id)
                 deduped.append(item)
 
-        if deduped:
-            self._cache = deduped
-            self._last_fetch_time = now
-            return self._cache
-
-        return self._cache
+        async with self._lock:
+            if deduped:
+                self._cache = deduped
+                self._last_fetch_time = now
+            return list(self._cache)
 
 
 # Global live news aggregator instance
@@ -476,11 +478,13 @@ class LiveMacroAggregator:
         self._cache: Optional[List[MacroIndicator]] = None
         self._last_fetch_time: float = 0.0
         self._cache_ttl_seconds: float = 45.0  # 45s cache for real-time responsiveness
+        self._lock = asyncio.Lock()
 
     async def fetch_macro_indicators(self, force_refresh: bool = False) -> List[MacroIndicator]:
-        now = time.time()
-        if not force_refresh and self._cache and (now - self._last_fetch_time < self._cache_ttl_seconds):
-            return self._cache
+        async with self._lock:
+            now = time.time()
+            if not force_refresh and self._cache and (now - self._last_fetch_time < self._cache_ttl_seconds):
+                return list(self._cache)
 
         # 1. USD / INR
         usd_inr = 95.86
@@ -633,9 +637,10 @@ class LiveMacroAggregator:
             )
         ]
 
-        self._cache = indicators
-        self._last_fetch_time = now
-        return indicators
+        async with self._lock:
+            self._cache = indicators
+            self._last_fetch_time = now
+        return list(indicators)
 
 
 # Global live macro aggregator instance

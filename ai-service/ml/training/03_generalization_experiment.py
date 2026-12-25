@@ -16,6 +16,10 @@ def train_models(X, y):
         random_state=42
     )
 
+    train_medians = X_train.median()
+    X_train = X_train.fillna(train_medians)
+    X_test = X_test.fillna(train_medians)
+
     scaler = StandardScaler()
     X_train_scaled = scaler.fit_transform(X_train)
     X_test_scaled = scaler.transform(X_test)
@@ -81,7 +85,6 @@ def main():
 
     full_X = df.drop(columns=[c for c in drop_base if c in df.columns])
     full_X = full_X.select_dtypes(include=["number"])
-    full_X = full_X.fillna(full_X.median())
 
     reduced_drop = [
         "hhi",

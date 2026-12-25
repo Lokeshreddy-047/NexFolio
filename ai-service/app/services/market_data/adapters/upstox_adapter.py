@@ -56,6 +56,7 @@ class UpstoxBrokerAdapter(BaseBrokerAdapter):
         self._subscribed_instruments: Set[str] = set()
         self._subscribed_canonical: Set[str] = set()
         self._quotes_cache: Dict[str, Dict[str, Any]] = {}
+        self._cache_ttl_seconds: float = 15.0
         self._ws_task: Optional[asyncio.Task] = None
         
         if self.has_credentials:
@@ -67,8 +68,8 @@ class UpstoxBrokerAdapter(BaseBrokerAdapter):
 
     @property
     def has_credentials(self) -> bool:
-        """Returns True if minimum required credentials for Upstox feed exist."""
-        return bool(self._access_token or (self._api_key and self._api_secret))
+        """Returns True if an active Upstox access token is configured."""
+        return bool(self._access_token)
 
     @property
     def connection_state(self) -> str:
@@ -194,12 +195,24 @@ class UpstoxBrokerAdapter(BaseBrokerAdapter):
             self._yahoo_fallback = YahooFinanceAdapter()
         return self._yahoo_fallback
 
+    def _is_quote_fresh(self, cached: Optional[Dict[str, Any]], now: datetime) -> bool:
+        if not cached:
+            return False
+        updated_at = cached.get("updated_at")
+        if not isinstance(updated_at, datetime):
+            return False
+        return (now - updated_at).total_seconds() < self._cache_ttl_seconds
+
     async def fetch_snapshot(self, symbols: List[str]) -> Dict[str, Dict[str, Any]]:
-        """Returns the latest quotes for symbols, fetching from Upstox REST if missing from cache, with live Yahoo fallback."""
-        missing = [s for s in symbols if SymbolNormalizer.to_canonical(s) not in self._quotes_cache]
-        if missing and self.has_credentials and self._access_token:
+        """Returns the latest quotes for symbols, refreshing stale/missing entries from Upstox REST or Yahoo fallback."""
+        now = datetime.now(timezone.utc)
+        missing_or_stale = [
+            s for s in symbols
+            if not self._is_quote_fresh(self._quotes_cache.get(SymbolNormalizer.to_canonical(s)), now)
+        ]
+        if missing_or_stale and self.has_credentials and self._access_token:
             try:
-                await self.fetch_rest_quotes(missing)
+                await self.fetch_rest_quotes(missing_or_stale)
             except Exception as exc:
                 logger.warning(f"Upstox REST quote fetch error: {exc}")
 
@@ -207,8 +220,9 @@ class UpstoxBrokerAdapter(BaseBrokerAdapter):
         still_missing = []
         for sym in symbols:
             can = SymbolNormalizer.to_canonical(sym)
-            if can in self._quotes_cache:
-                result[can] = self._quotes_cache[can]
+            cached = self._quotes_cache.get(can)
+            if self._is_quote_fresh(cached, now):
+                result[can] = cached
             else:
                 still_missing.append(can)
 
@@ -221,6 +235,9 @@ class UpstoxBrokerAdapter(BaseBrokerAdapter):
                     self._quotes_cache[s_sym] = q
             except Exception as exc:
                 logger.warning(f"Yahoo fallback fetch error in UpstoxBrokerAdapter: {exc}")
+                for s_sym in still_missing:
+                    if s_sym in self._quotes_cache:
+                        result[s_sym] = self._quotes_cache[s_sym]
 
         return result
 

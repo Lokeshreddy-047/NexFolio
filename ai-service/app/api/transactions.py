@@ -29,10 +29,16 @@ async def create_transaction(
             detail="Portfolio not found or access denied."
         )
 
-    tx_doc = await record_transaction(
-        user_id=current_user.uid,
-        data=payload.model_dump()
-    )
+    try:
+        tx_doc = await record_transaction(
+            user_id=current_user.uid,
+            data=payload.model_dump()
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc)
+        )
 
     return TransactionResponse(
         id=tx_doc["_id"],
@@ -48,6 +54,8 @@ async def create_transaction(
         sector=tx_doc["sector"],
         transaction_date=tx_doc["transaction_date"],
         notes=tx_doc.get("notes"),
+        promoter_category=tx_doc.get("promoter_category", "NON_PROMOTER"),
+        stt_paid=float(tx_doc.get("stt_paid", 0.0)),
         created_at=tx_doc.get("created_at")
     )
 
@@ -88,6 +96,8 @@ async def list_transactions(
             sector=t.get("sector", "Other"),
             transaction_date=t["transaction_date"],
             notes=t.get("notes"),
+            promoter_category=t.get("promoter_category", "NON_PROMOTER"),
+            stt_paid=float(t.get("stt_paid", 0.0)),
             created_at=t.get("created_at")
         )
         for t in txs

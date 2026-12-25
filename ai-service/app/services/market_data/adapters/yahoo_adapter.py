@@ -44,6 +44,7 @@ class YahooFinanceAdapter(BaseBrokerAdapter):
         self._cache_ttl = cache_ttl_seconds
         self._freshness_window = live_freshness_window_seconds
         self._quotes_cache: Dict[str, Dict[str, Any]] = {}
+        self._cache_lock = asyncio.Lock()
         self._snapshot_fallback: Dict[str, Dict[str, Any]] = {}
         self._load_snapshot_fallback()
         self._subscribed_symbols: Set[str] = set()
@@ -210,7 +211,8 @@ class YahooFinanceAdapter(BaseBrokerAdapter):
                     "status_notes": status_notes
                 }
 
-                self._quotes_cache[canonical] = normalized_quote
+                async with self._cache_lock:
+                    self._quotes_cache[canonical] = normalized_quote
                 self._last_heartbeat = datetime.now(timezone.utc)
                 self._connection_state = "LIVE"
                 return normalized_quote
@@ -256,24 +258,26 @@ class YahooFinanceAdapter(BaseBrokerAdapter):
         results: Dict[str, Dict[str, Any]] = {}
         missing_or_stale: List[str] = []
 
-        for sym in canonical_symbols:
-            cached = self._quotes_cache.get(sym)
-            if cached:
-                cache_time = cached.get("updated_at")
-                if cache_time and (now - cache_time).total_seconds() < self._cache_ttl:
-                    results[sym] = cached
-                    continue
-            missing_or_stale.append(sym)
+        async with self._cache_lock:
+            for sym in canonical_symbols:
+                cached = self._quotes_cache.get(sym)
+                if cached:
+                    cache_time = cached.get("updated_at")
+                    if cache_time and (now - cache_time).total_seconds() < self._cache_ttl:
+                        results[sym] = cached
+                        continue
+                missing_or_stale.append(sym)
 
         if missing_or_stale:
             tasks = [self.fetch_single_quote(sym) for sym in missing_or_stale]
             fetched = await asyncio.gather(*tasks, return_exceptions=True)
-            for sym, item in zip(missing_or_stale, fetched):
-                if isinstance(item, dict) and item:
-                    results[sym] = item
-                elif sym in self._quotes_cache:
-                    # Use existing cached quote on transient network error
-                    results[sym] = self._quotes_cache[sym]
+            async with self._cache_lock:
+                for sym, item in zip(missing_or_stale, fetched):
+                    if isinstance(item, dict) and item:
+                        results[sym] = item
+                    elif sym in self._quotes_cache:
+                        # Use existing cached quote on transient network error
+                        results[sym] = self._quotes_cache[sym]
 
         return results
 

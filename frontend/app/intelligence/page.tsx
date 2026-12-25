@@ -358,7 +358,7 @@ export default function IntelligencePage() {
       <div className="flex flex-col flex-1 min-w-0">
         <Header title="AI Intelligence" />
 
-        <main className="flex-1 p-4 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-8 pb-24 lg:pb-8 space-y-6 max-w-[1600px] w-full mx-auto">
           <MotionContainer className="space-y-6">
           {/* Top Context Bar: Active Portfolio, Model Provenance & Data Pedigree */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 rounded-3xl cyber-card backdrop-blur-2xl">

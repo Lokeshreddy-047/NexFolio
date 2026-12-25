@@ -72,7 +72,6 @@ def main():
     ]
 
     X = X.drop(columns=[c for c in leakage_columns if c in X.columns])
-    X = X.fillna(X.median())
 
     y = df["risk_label"]
 
@@ -86,6 +85,10 @@ def main():
         stratify=y,
         random_state=42
     )
+
+    train_medians = X_train.median()
+    X_train = X_train.fillna(train_medians)
+    X_test = X_test.fillna(train_medians)
 
     rf_model = RandomForestClassifier(
         n_estimators=500,

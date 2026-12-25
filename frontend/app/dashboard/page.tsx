@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState, useCallback } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   AreaChart,
@@ -61,8 +61,9 @@ const SECTOR_COLORS = [
   "#64748b", // Slate
 ];
 
-export default function DashboardPage() {
+function DashboardContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
   const { resolvedTheme } = useTheme();
 
@@ -114,9 +115,11 @@ export default function DashboardPage() {
       setPortfolios(data);
 
       if (data.length > 0) {
+        const paramId = searchParams.get("portfolio_id");
         const savedId = localStorage.getItem("nexfolio_active_portfolio_id");
-        const match = data.find((p) => p.id === savedId);
-        const selectedId = match ? match.id : data[0].id;
+        const paramMatch = paramId ? data.find((p) => p.id === paramId) : undefined;
+        const savedMatch = data.find((p) => p.id === savedId);
+        const selectedId = paramMatch ? paramMatch.id : savedMatch ? savedMatch.id : data[0].id;
         setActivePortfolioId(selectedId);
       } else {
         setLoading(false);
@@ -126,7 +129,7 @@ export default function DashboardPage() {
       setError((err as Error).message || "Failed to load portfolios");
       setLoading(false);
     }
-  }, []);
+  }, [searchParams]);
 
   useEffect(() => {
     if (user) {
@@ -287,7 +290,7 @@ export default function DashboardPage() {
       <div className="flex flex-col flex-1 min-w-0">
         <Header activePortfolioId={activePortfolioId} onPortfolioChange={handlePortfolioChange} />
 
-        <main className="flex-1 p-4 md:p-6 lg:p-8 max-w-[1600px] mx-auto w-full space-y-6">
+        <main className="flex-1 min-w-0 p-3 sm:p-4 md:p-6 lg:p-8 pb-24 lg:pb-8 max-w-[1600px] mx-auto w-full space-y-6">
           {/* Error Banner */}
           {error && (
             <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-sm flex items-center justify-between shadow-lg shadow-rose-950/20">
@@ -493,6 +496,7 @@ export default function DashboardPage() {
                       axisLine={{ stroke: resolvedTheme === "light" ? "#cbd5e1" : "#334155" }}
                     />
                     <YAxis
+                      yAxisId="left"
                       stroke={resolvedTheme === "light" ? "#64748b" : "#475569"}
                       fontSize={11}
                       tickLine={false}
@@ -501,6 +505,17 @@ export default function DashboardPage() {
                         timelineMetric === "RETURN" ? `${v}%` : `₹${(v / 1000).toFixed(0)}k`
                       }
                     />
+                    {compareBenchmark && timeline.benchmark_status === "AVAILABLE" && timelineMetric !== "RETURN" && (
+                      <YAxis
+                        yAxisId="benchmark"
+                        orientation="right"
+                        stroke="#06b6d4"
+                        fontSize={11}
+                        tickLine={false}
+                        axisLine={{ stroke: resolvedTheme === "light" ? "#cbd5e1" : "#334155" }}
+                        tickFormatter={(v) => `${Number(v).toFixed(1)}%`}
+                      />
+                    )}
                     <Tooltip
                       contentStyle={{
                         backgroundColor: resolvedTheme === "light" ? "#ffffff" : "#0f172a",
@@ -525,6 +540,7 @@ export default function DashboardPage() {
                     {/* Primary Portfolio Area */}
                     {timelineMetric === "VALUE" && (
                       <Area
+                        yAxisId="left"
                         type="monotone"
                         dataKey="portfolio_value"
                         name="portfolio_value"
@@ -536,6 +552,7 @@ export default function DashboardPage() {
                     )}
                     {timelineMetric === "RETURN" && (
                       <Area
+                        yAxisId="left"
                         type="monotone"
                         dataKey="portfolio_return_pct"
                         name="portfolio_return_pct"
@@ -547,6 +564,7 @@ export default function DashboardPage() {
                     )}
                     {timelineMetric === "PNL" && (
                       <Area
+                        yAxisId="left"
                         type="monotone"
                         dataKey="portfolio_pnl"
                         name="portfolio_pnl"
@@ -560,6 +578,7 @@ export default function DashboardPage() {
                     {/* Benchmark NIFTY 50 Line */}
                     {compareBenchmark && timeline.benchmark_status === "AVAILABLE" && (
                       <Line
+                        yAxisId={timelineMetric === "RETURN" ? "left" : "benchmark"}
                         type="monotone"
                         dataKey="nifty_return_pct"
                         name="nifty_return_pct"
@@ -1148,5 +1167,13 @@ export default function DashboardPage() {
         </main>
       </div>
     </div>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
+      <DashboardContent />
+    </Suspense>
   );
 }

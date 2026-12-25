@@ -95,8 +95,6 @@ def main():
 
     X = X.select_dtypes(include=["number"])
 
-    X = X.fillna(X.median())
-
     print(f"\nFinal feature count: {X.shape[1]}")
     print(f"Training samples      : {len(X)}")
 
@@ -107,6 +105,10 @@ def main():
         stratify=y,
         random_state=42
     )
+
+    train_medians = X_train.median()
+    X_train = X_train.fillna(train_medians)
+    X_test = X_test.fillna(train_medians)
 
     scaler = StandardScaler()
     X_train_scaled = scaler.fit_transform(X_train)

@@ -180,7 +180,7 @@ export default function PortfoliosPage() {
           subtitle="Organize, track, and analyze your multi-strategy investment accounts"
         />
 
-        <main className="flex-1 p-4 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-8 pb-24 lg:pb-8 space-y-6 max-w-[1600px] w-full mx-auto">
           <MotionContainer className="space-y-6">
           {/* Aggregate KPI Summary Area */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

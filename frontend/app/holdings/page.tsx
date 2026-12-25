@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense, useEffect, useState, useCallback } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/components/auth-provider";
 import { Sidebar } from "@/components/sidebar";
@@ -34,8 +34,9 @@ import { useToast } from "@/components/toast-provider";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { OrderExecutionModal } from "@/components/order-execution-modal";
 
-export default function HoldingsPage() {
+function HoldingsContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
   const toast = useToast();
   const [selectedPortfolioId, setSelectedPortfolioId] = useState<string>("");
@@ -97,7 +98,9 @@ export default function HoldingsPage() {
       getPortfolios()
         .then((data) => {
           if (data.length > 0) {
-            setSelectedPortfolioId(data[0].id);
+            const paramId = searchParams.get("portfolio_id");
+            const match = paramId ? data.find((p) => p.id === paramId) : undefined;
+            setSelectedPortfolioId(match ? match.id : data[0].id);
           } else {
             setLoading(false);
           }
@@ -107,7 +110,7 @@ export default function HoldingsPage() {
           setLoading(false);
         });
     }
-  }, [user]);
+  }, [user, searchParams]);
 
   // 2. Fetch holdings whenever selected portfolio changes
   const fetchHoldings = useCallback(async () => {
@@ -312,7 +315,7 @@ export default function HoldingsPage() {
           onPortfolioChange={(id) => setSelectedPortfolioId(id)}
         />
 
-        <main className="flex-1 p-4 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-8 pb-24 lg:pb-8 space-y-6 max-w-[1600px] w-full mx-auto">
           <MotionContainer className="space-y-6">
           {/* Header Controls & Live Pedigree Badge */}
           <div className="flex items-center justify-between">
@@ -364,7 +367,7 @@ export default function HoldingsPage() {
           <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
             {/* Search and Filters */}
             <div className="flex flex-wrap items-center gap-3 flex-1">
-              <div className="relative min-w-[200px] flex-1 max-w-sm">
+              <div className="relative w-full sm:min-w-[200px] flex-1 sm:max-w-sm">
                 <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
@@ -619,7 +622,7 @@ export default function HoldingsPage() {
       {/* Add Holding Modal */}
       {isAddOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5">
+          <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-5">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <Plus size={20} className="text-emerald-400" />
@@ -672,7 +675,7 @@ export default function HoldingsPage() {
             </div>
 
             <form onSubmit={handleAddHolding} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                     Symbol *
@@ -799,7 +802,7 @@ export default function HoldingsPage() {
       {/* Edit Holding Modal */}
       {editingHolding && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5">
+          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-5">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <Edit3 size={20} className="text-emerald-400" />
@@ -814,7 +817,7 @@ export default function HoldingsPage() {
             </div>
 
             <form onSubmit={handleUpdateHolding} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                     Quantity
@@ -918,5 +921,13 @@ export default function HoldingsPage() {
         defaultSide={selectedHoldingForTrade?.side || "BUY"}
       />
     </div>
+  );
+}
+
+export default function HoldingsPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
+      <HoldingsContent />
+    </Suspense>
   );
 }

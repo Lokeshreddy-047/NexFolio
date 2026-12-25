@@ -146,7 +146,7 @@ export default function MarketsPage() {
       <div className="flex flex-col flex-1 min-w-0">
         <Header title="Market Intelligence" />
 
-        <main className="flex-1 p-4 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-8 pb-24 lg:pb-8 space-y-6 max-w-[1600px] w-full mx-auto">
           <MotionContainer className="space-y-6">
           {error && (
             <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs">

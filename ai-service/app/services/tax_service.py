@@ -172,6 +172,23 @@ def calculate_calendar_holding_period(
 # Deterministic FIFO Lot Matcher with Buyback & Promoter Support
 # ---------------------------------------------------------------------------
 
+def _normalize_tx_datetime(val: Any) -> datetime:
+    """Normalizes ISO strings, naive datetimes, and tz-aware datetimes to UTC datetime."""
+    if isinstance(val, str):
+        try:
+            dt = datetime.fromisoformat(val.replace("Z", "+00:00"))
+        except Exception:
+            return datetime.now(timezone.utc)
+    elif isinstance(val, datetime):
+        dt = val
+    else:
+        return datetime.min.replace(tzinfo=timezone.utc)
+
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
 def match_transactions_fifo(
     raw_txs: List[dict],
     rule_set: Optional[TaxRuleSet] = None
@@ -181,7 +198,7 @@ def match_transactions_fifo(
     Zero ML invocations. Lot-level auditable.
     """
     active_rule = rule_set or get_tax_rule_set("Tax Year 2026-27")
-    sorted_txs = sorted(raw_txs, key=lambda x: x.get("transaction_date", datetime.min))
+    sorted_txs = sorted(raw_txs, key=lambda x: _normalize_tx_datetime(x.get("transaction_date")))
 
     open_lots: Dict[str, deque] = {}
     realized_lots: List[RealizedTradeLot] = []
@@ -193,18 +210,10 @@ def match_transactions_fifo(
         tx_type = tx.get("transaction_type", "BUY").upper()
         qty = float(tx.get("quantity", 0))
         price = float(tx.get("price", 0))
-        tx_date = tx.get("transaction_date")
+        tx_date = _normalize_tx_datetime(tx.get("transaction_date"))
         tx_id = str(tx.get("_id", tx.get("id", "")))
         stt_paid = float(tx.get("stt_paid", 0.0))
         promoter_cat = tx.get("promoter_category", "NON_PROMOTER")
-
-        if isinstance(tx_date, str):
-            try:
-                tx_date = datetime.fromisoformat(tx_date.replace("Z", "+00:00"))
-            except Exception:
-                tx_date = datetime.now(timezone.utc)
-        elif not isinstance(tx_date, datetime):
-            tx_date = datetime.now(timezone.utc)
 
         if can_sym not in open_lots:
             open_lots[can_sym] = deque()

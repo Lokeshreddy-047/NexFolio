@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  onAuthStateChanged,
+  onIdTokenChanged,
   signOut as firebaseSignOut,
   type User,
 } from "firebase/auth";
@@ -31,7 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+    const unsubscribe = onIdTokenChanged(auth, async (currentUser) => {
       setUser(currentUser);
       if (currentUser) {
         try {

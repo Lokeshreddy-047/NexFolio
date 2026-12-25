@@ -9,10 +9,11 @@ def test_public_health(client: TestClient):
     assert data["status"] == "healthy"
 
 
-def test_public_risk_prediction(client: TestClient, sample_portfolio_payload):
+def test_authenticated_risk_prediction(client: TestClient, user1_headers, sample_portfolio_payload):
     response = client.post(
         "/api/v1/predict-risk",
-        json=sample_portfolio_payload["portfolio_data"]
+        json=sample_portfolio_payload["portfolio_data"],
+        headers=user1_headers,
     )
     assert response.status_code == 200
     data = response.json()
@@ -22,10 +23,11 @@ def test_public_risk_prediction(client: TestClient, sample_portfolio_payload):
     assert "probabilities" in data
 
 
-def test_public_explain_risk(client: TestClient, sample_portfolio_payload):
+def test_authenticated_explain_risk(client: TestClient, user1_headers, sample_portfolio_payload):
     response = client.post(
         "/api/v1/explain-risk",
-        json=sample_portfolio_payload["portfolio_data"]
+        json=sample_portfolio_payload["portfolio_data"],
+        headers=user1_headers,
     )
     assert response.status_code == 200
     data = response.json()
@@ -45,6 +47,11 @@ def test_unauthenticated_requests_fail(client: TestClient, sample_portfolio_payl
     # 3. Saving prediction requires auth
     res3 = client.post("/api/v1/predictions/save", json=sample_portfolio_payload)
     assert res3.status_code == 401
+
+    # 4. ML inference routes require auth
+    for path in ("/api/v1/predict-risk", "/api/v1/risk", "/api/v1/explain-risk", "/api/v1/recommendations"):
+        res_ml = client.post(path, json=sample_portfolio_payload["portfolio_data"])
+        assert res_ml.status_code == 401, f"Expected 401 for unauthenticated {path}"
 
 
 def test_invalid_token_rejected(client: TestClient):
@@ -69,10 +76,32 @@ def test_user_data_isolation_between_accounts(
     user2_headers,
     sample_portfolio_payload
 ):
+    # User 1 (Alpha) creates a portfolio
+    port_res = client.post(
+        "/api/v1/portfolios",
+        json={"name": "Alpha Isolation Portfolio"},
+        headers=user1_headers,
+    )
+    assert port_res.status_code == 201
+    alpha_portfolio_id = port_res.json()["id"]
+
+    payload_for_alpha = {
+        **sample_portfolio_payload,
+        "portfolio_id": alpha_portfolio_id,
+    }
+
+    # User 2 (Beta) MUST be rejected when attempting to save a prediction to Alpha's portfolio
+    beta_save_res = client.post(
+        "/api/v1/predictions/save",
+        json=payload_for_alpha,
+        headers=user2_headers,
+    )
+    assert beta_save_res.status_code == 404
+
     # User 1 (Alpha) saves a prediction
     save_res = client.post(
         "/api/v1/predictions/save",
-        json=sample_portfolio_payload,
+        json=payload_for_alpha,
         headers=user1_headers
     )
     assert save_res.status_code == 200

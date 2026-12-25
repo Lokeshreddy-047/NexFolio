@@ -103,6 +103,8 @@ async def update_holding(holding_id: str, user_id: str, update_data: dict) -> Op
     try:
         db = get_database()
         clean = {k: v for k, v in update_data.items() if v is not None}
+        if "buy_price" in clean:
+            clean["avg_buy_price"] = float(clean.pop("buy_price"))
         clean["updated_at"] = datetime.now(timezone.utc)
 
         result = await db.holdings.find_one_and_update(
@@ -186,9 +188,14 @@ async def apply_sell_transaction(
     }, **kwargs)
 
     if not existing:
-        return None, 0.0
+        raise ValueError(f"Cannot sell {resolved_symbol}: no active holding found in portfolio.")
 
     old_qty = float(existing.get("quantity", 0.0))
+    if quantity > old_qty + 1e-9:
+        raise ValueError(
+            f"Cannot sell {quantity} units of {resolved_symbol}: only {old_qty} units held."
+        )
+
     avg_buy = float(existing.get("avg_buy_price", 0.0))
     sell_qty = min(quantity, old_qty)
 

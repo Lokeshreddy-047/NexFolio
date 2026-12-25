@@ -204,13 +204,14 @@ class LiveMarketProvider(MarketDataProvider):
             ref_resp.is_stale = True
             return ref_resp
 
+        # Fetch full filtered universe first so live quote overlays are sorted before pagination
         base_resp = await self._fallback.get_stock_screener(
-            query, sector, preset, sort_by, sort_order, limit, offset
+            query, sector, preset, sort_by, sort_order, limit=10000, offset=0
         )
 
         # Overlay live quotes from adapter snapshots or live stream overrides
-        returned_symbols = [s.symbol for s in base_resp.stocks]
-        adapter_quotes = await self._adapter.fetch_snapshot(returned_symbols)
+        all_symbols = [s.symbol for s in base_resp.stocks]
+        adapter_quotes = await self._adapter.fetch_snapshot(all_symbols)
 
         for stock in base_resp.stocks:
             can_sym = SymbolNormalizer.to_canonical(stock.symbol)
@@ -221,11 +222,15 @@ class LiveMarketProvider(MarketDataProvider):
                 stock.day_change_pct = ov["day_change_pct"]
                 stock.volume = ov.get("volume", stock.volume)
 
-        # Re-sort if sorted by day_change_pct or current_price
+        # Re-sort full universe before slicing pagination window
+        reverse_sort = sort_order.lower() == "desc"
         if sort_by == "day_change_pct":
-            base_resp.stocks.sort(key=lambda x: x.day_change_pct, reverse=(sort_order.lower() == "desc"))
+            base_resp.stocks.sort(key=lambda x: x.day_change_pct, reverse=reverse_sort)
         elif sort_by == "current_price":
-            base_resp.stocks.sort(key=lambda x: x.current_price, reverse=(sort_order.lower() == "desc"))
+            base_resp.stocks.sort(key=lambda x: x.current_price, reverse=reverse_sort)
+
+        base_resp.total_count = len(base_resp.stocks)
+        base_resp.stocks = base_resp.stocks[offset: offset + limit]
 
         base_resp.data_badge = badge.value
         base_resp.provider = self.provider_id
@@ -278,7 +283,10 @@ class LiveMarketProvider(MarketDataProvider):
         return detail
 
     async def get_batch_quotes(self, symbols: List[str]) -> Dict[str, Dict[str, float]]:
-        quotes = await self._fallback.get_batch_quotes(symbols)
+        raw_quotes = await self._fallback.get_batch_quotes(symbols)
+        quotes: Dict[str, Dict[str, float]] = {
+            SymbolNormalizer.to_canonical(k): v for k, v in raw_quotes.items()
+        }
         adapter_quotes = await self._adapter.fetch_snapshot(symbols)
         for sym in symbols:
             can_sym = SymbolNormalizer.to_canonical(sym)

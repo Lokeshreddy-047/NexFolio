@@ -23,7 +23,7 @@ class HoldingUpdate(BaseModel):
     buy_price: Optional[float] = Field(None, ge=0)
     current_price: Optional[float] = Field(None, ge=0)
     sector: Optional[str] = None
-    asset_type: Optional[str] = None
+    asset_type: Optional[str] = Field(None, pattern="^(Equity|ETF|Debt|Gold|Crypto|Other)$")
     notes: Optional[str] = None
 
 

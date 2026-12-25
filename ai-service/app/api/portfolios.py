@@ -255,7 +255,9 @@ async def take_portfolio_snapshot(
         )
 
     raw_holdings = await get_holdings_by_portfolio(portfolio_id=portfolio_id, user_id=current_user.uid)
-    _, invested, curr_val, pnl, pnl_pct = compute_holdings_metrics(raw_holdings)
+    symbols = [h.get("symbol", "") for h in raw_holdings if h.get("symbol")]
+    live_quotes = await market_data_manager.get_batch_quotes(symbols) if symbols else {}
+    _, invested, curr_val, pnl, pnl_pct = compute_holdings_metrics(raw_holdings, quotes=live_quotes)
 
     now = datetime.now(timezone.utc)
     snap = await record_snapshot(
@@ -347,7 +349,9 @@ async def update_existing_portfolio(
         )
 
     raw_holdings = await get_holdings_by_portfolio(portfolio_id=portfolio_id, user_id=current_user.uid)
-    _, invested, curr_val, pnl, pnl_pct = compute_holdings_metrics(raw_holdings)
+    symbols = [h.get("symbol", "") for h in raw_holdings if h.get("symbol")]
+    live_quotes = await market_data_manager.get_batch_quotes(symbols) if symbols else {}
+    _, invested, curr_val, pnl, pnl_pct = compute_holdings_metrics(raw_holdings, quotes=live_quotes)
 
     return PortfolioSummary(
         id=updated["_id"],

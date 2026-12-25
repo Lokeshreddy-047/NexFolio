@@ -90,13 +90,17 @@ export function OrderExecutionModal({
       setQuantity(defaultQuantity || 10);
       setSuccessReceipt(null);
 
+      if (defaultPortfolioId) {
+        setPortfolioId(defaultPortfolioId);
+      }
+
       // Load user portfolios
       getPortfolios()
         .then((res) => {
           setPortfolios(res);
           if (res.length > 0) {
             const def = res.find((p) => p.is_default) || res[0];
-            setPortfolioId((prev) => prev || defaultPortfolioId || def.id);
+            setPortfolioId((prev) => defaultPortfolioId || prev || def.id);
           }
         })
         .catch(() => {});
@@ -218,17 +222,16 @@ export function OrderExecutionModal({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md">
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 10 }}
           transition={{ type: "spring", damping: 25, stiffness: 300 }}
-          className="relative w-full max-w-xl rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+          className="relative w-full max-w-xl rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
         >
           {/* Header Banner */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/60">
@@ -471,7 +474,7 @@ export function OrderExecutionModal({
                 </div>
 
                 {/* 4. Quantity & Price Inputs */}
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Quantity Input */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-slate-300">Quantity (Shares)</label>
@@ -488,7 +491,7 @@ export function OrderExecutionModal({
                         <button
                           key={q}
                           type="button"
-                          onClick={() => setQuantity(q)}
+                          onClick={() => setQuantity((prev) => prev + q)}
                           className="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-bold text-slate-400 hover:text-white transition-colors"
                         >
                           +{q}
@@ -586,8 +589,9 @@ export function OrderExecutionModal({
               </>
             )}
           </div>
-        </motion.div>
-      </div>
+          </motion.div>
+        </div>
+      )}
     </AnimatePresence>
   );
 }

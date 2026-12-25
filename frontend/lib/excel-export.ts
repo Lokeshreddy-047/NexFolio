@@ -1,5 +1,35 @@
 import { InvestorReportResponse, TaxReportResponse, AuditLogItem } from "./api";
 
+export function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function sanitizeExcelCell(value: unknown): string {
+  const str = String(value ?? "");
+  const trimmed = str.trimStart();
+  const isNumeric = /^-?\d+(\.\d+)?$/.test(trimmed);
+  const formulaSafe =
+    !isNumeric && /^[=+\-@\t\r]/.test(trimmed) ? `'${str}` : str;
+  return escapeHtml(formulaSafe);
+}
+
+export function getAdvanceTaxDates(selectedTaxYear: string): string[] {
+  const yearMatch = selectedTaxYear.match(/(\d{4})/);
+  const startYear = yearMatch ? parseInt(yearMatch[1], 10) : 2026;
+  const endYear = startYear + 1;
+  return [
+    `15-Jun-${startYear}`,
+    `15-Sep-${startYear}`,
+    `15-Dec-${startYear}`,
+    `15-Mar-${endYear}`,
+  ];
+}
+
 export interface ThemedExcelExportOptions {
   report: InvestorReportResponse | null;
   taxReport: TaxReportResponse | null;
@@ -237,11 +267,11 @@ export function exportThemedReportExcel({
         <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 12px; background-color: ${c.metaBoxBg}; border: 1px solid ${c.borderColor};">
           <tr>
             <td style="padding: 8px 12px; font-size: 8.5pt; border: none;">
-              <strong>Document:</strong> ${title} &nbsp;|&nbsp;
-              <strong>Portfolio:</strong> ${portfolioName} &nbsp;|&nbsp;
+              <strong>Document:</strong> ${sanitizeExcelCell(title)} &nbsp;|&nbsp;
+              <strong>Portfolio:</strong> ${sanitizeExcelCell(portfolioName)} &nbsp;|&nbsp;
               <strong>Theme:</strong> ${theme.toUpperCase()} MODE &nbsp;|&nbsp;
               <strong>Date:</strong> ${new Date().toLocaleDateString("en-IN", { dateStyle: "long" })} &nbsp;|&nbsp;
-              <strong>Audit Hash:</strong> <span style="font-family: Consolas, monospace; color: ${c.indigoColor};">${integrityHash}</span> &nbsp;|&nbsp;
+              <strong>Audit Hash:</strong> <span style="font-family: Consolas, monospace; color: ${c.indigoColor};">${sanitizeExcelCell(integrityHash)}</span> &nbsp;|&nbsp;
               <strong>Classification:</strong> CONFIDENTIAL &amp; PRIVILEGED
             </td>
           </tr>
@@ -261,7 +291,7 @@ export function exportThemedReportExcel({
         This financial report and computation schedule is prepared for institutional, corporate, and accredited investor reporting under Indian securities and tax regulations (<strong>Securities and Exchange Board of India - SEBI Portfolio Managers Regulations</strong> and the <strong>Income-tax Act, 2025</strong>). All computations, capital gains classifications, FIFO tax lot matching, and unrealized loss harvesting scenarios are algorithmically validated by NexFolio Quantitative Intelligence Core v2.4.
         <br/><br/>
         <span style="font-family: Consolas, monospace; font-size: 7.5pt; color: ${c.mutedText};">
-          Cryptographic Provenance Hash: ${integrityHash} &bull; Generated in ${theme.toUpperCase()} Mode &bull; Fiduciary Record ID: NXF-${Date.now().toString(16).toUpperCase()}
+          Cryptographic Provenance Hash: ${sanitizeExcelCell(integrityHash)} &bull; Generated in ${theme.toUpperCase()} Mode &bull; Fiduciary Record ID: NXF-${Date.now().toString(16).toUpperCase()}
         </span>
       </td>
     </tr>
@@ -390,9 +420,9 @@ function generateDossierExcelContent(report: InvestorReportResponse, c: Record<s
         .map(
           (h, i) => `
         <tr style="background-color: ${i % 2 === 0 ? c.cardBg : c.cardAltBg};">
-          <td class="col-id" style="font-weight: bold;">${h.symbol}</td>
-          <td style="color: ${c.titleText};">${h.company_name}</td>
-          <td style="color: ${c.subText};">${h.sector}</td>
+          <td class="col-id" style="font-weight: bold;">${sanitizeExcelCell(h.symbol)}</td>
+          <td style="color: ${c.titleText};">${sanitizeExcelCell(h.company_name)}</td>
+          <td style="color: ${c.subText};">${sanitizeExcelCell(h.sector)}</td>
           <td class="num-int">${h.quantity}</td>
           <td class="num-curr">₹${h.current_price?.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
           <td class="num-curr" style="font-weight: bold; color: ${c.titleText};">
@@ -431,7 +461,7 @@ function generateDossierExcelContent(report: InvestorReportResponse, c: Record<s
         .map(
           (s, i) => `
         <tr style="background-color: ${i % 2 === 0 ? c.cardBg : c.cardAltBg};">
-          <td style="font-weight: bold; color: ${c.titleText};">${s.sector}</td>
+          <td style="font-weight: bold; color: ${c.titleText};">${sanitizeExcelCell(s.sector)}</td>
           <td class="num-pct" style="font-weight: bold; color: ${c.headerText};">${s.weight_pct?.toFixed(2)}%</td>
           <td class="num-curr">₹${(s.valuation || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
         </tr>
@@ -463,11 +493,11 @@ function generateDossierExcelContent(report: InvestorReportResponse, c: Record<s
         .map(
           (r, i) => `
         <tr style="background-color: ${i % 2 === 0 ? c.cardBg : c.cardAltBg};">
-          <td style="font-weight: bold; color: ${c.greenColor};">${r.category}</td>
+          <td style="font-weight: bold; color: ${c.greenColor};">${sanitizeExcelCell(r.category)}</td>
           <td style="text-align: center; font-weight: bold;">P${r.priority_rank}</td>
-          <td style="font-weight: bold; color: ${c.titleText};">${r.title}</td>
-          <td style="color: ${c.subText};">${r.description}</td>
-          <td class="col-id" style="font-size: 8.5pt;">${r.trigger_condition}</td>
+          <td style="font-weight: bold; color: ${c.titleText};">${sanitizeExcelCell(r.title)}</td>
+          <td style="color: ${c.subText};">${sanitizeExcelCell(r.description)}</td>
+          <td class="col-id" style="font-size: 8.5pt;">${sanitizeExcelCell(r.trigger_condition)}</td>
         </tr>
       `
         )
@@ -479,11 +509,12 @@ function generateDossierExcelContent(report: InvestorReportResponse, c: Record<s
 function generateTaxHarvestExcelContent(taxReport: TaxReportResponse, c: Record<string, string>, selectedTaxYear: string): string {
   // Compute Advance Tax Installment Schedule
   const totalTax = taxReport.capital_gains.total_estimated_tax_liability;
+  const [d1, d2, d3, d4] = getAdvanceTaxDates(selectedTaxYear);
   const advanceTaxData = [
-    { quarter: "Q1", label: "First Installment", dueDate: "15-Jun-2025", pct: 0.15, cumAmount: totalTax * 0.15, instAmount: totalTax * 0.15 },
-    { quarter: "Q2", label: "Second Installment", dueDate: "15-Sep-2025", pct: 0.45, cumAmount: totalTax * 0.45, instAmount: totalTax * 0.30 },
-    { quarter: "Q3", label: "Third Installment", dueDate: "15-Dec-2025", pct: 0.75, cumAmount: totalTax * 0.75, instAmount: totalTax * 0.30 },
-    { quarter: "Q4", label: "Fourth Installment", dueDate: "15-Mar-2026", pct: 1.00, cumAmount: totalTax * 1.00, instAmount: totalTax * 0.25 },
+    { quarter: "Q1", label: "First Installment", dueDate: d1, pct: 0.15, cumAmount: totalTax * 0.15, instAmount: totalTax * 0.15 },
+    { quarter: "Q2", label: "Second Installment", dueDate: d2, pct: 0.45, cumAmount: totalTax * 0.45, instAmount: totalTax * 0.30 },
+    { quarter: "Q3", label: "Third Installment", dueDate: d3, pct: 0.75, cumAmount: totalTax * 0.75, instAmount: totalTax * 0.30 },
+    { quarter: "Q4", label: "Fourth Installment", dueDate: d4, pct: 1.00, cumAmount: totalTax * 1.00, instAmount: totalTax * 0.25 },
   ];
 
   return `
@@ -665,8 +696,8 @@ function generateTaxHarvestExcelContent(taxReport: TaxReportResponse, c: Record<
             .map(
               (lot, i) => `
         <tr style="background-color: ${i % 2 === 0 ? c.cardBg : c.cardAltBg};">
-          <td class="col-id">${lot.lot_id}</td>
-          <td style="font-weight: bold; color: ${c.titleText};">${lot.symbol} ${lot.is_buyback ? "(BUYBACK)" : ""}</td>
+          <td class="col-id">${sanitizeExcelCell(lot.lot_id)}</td>
+          <td style="font-weight: bold; color: ${c.titleText};">${sanitizeExcelCell(lot.symbol)} ${lot.is_buyback ? "(BUYBACK)" : ""}</td>
           <td class="col-date">${new Date(lot.buy_date).toLocaleDateString()}</td>
           <td class="col-date">${new Date(lot.sell_date).toLocaleDateString()}</td>
           <td class="num-int">${lot.holding_period_months}</td>
@@ -720,11 +751,11 @@ function generateAuditLogsExcelContent(auditLogs: AuditLogItem[], c: Record<stri
             .map(
               (log, i) => `
         <tr style="background-color: ${i % 2 === 0 ? c.cardBg : c.cardAltBg};">
-          <td class="col-id">${log.id}</td>
-          <td style="font-weight: bold; color: ${c.indigoColor};">${log.event_type}</td>
-          <td style="color: ${c.subText};">${log.actor}</td>
-          <td style="color: ${c.subText};">${log.source}</td>
-          <td style="color: ${c.titleText};">${log.description}</td>
+          <td class="col-id">${sanitizeExcelCell(log.id)}</td>
+          <td style="font-weight: bold; color: ${c.indigoColor};">${sanitizeExcelCell(log.event_type)}</td>
+          <td style="color: ${c.subText};">${sanitizeExcelCell(log.actor)}</td>
+          <td style="color: ${c.subText};">${sanitizeExcelCell(log.source)}</td>
+          <td style="color: ${c.titleText};">${sanitizeExcelCell(log.description)}</td>
           <td class="col-date">${new Date(log.timestamp).toLocaleString()}</td>
         </tr>
       `

@@ -4,7 +4,7 @@ from app.schemas.intelligence import HumanReadableDriver
 FEATURE_METADATA_MAPPING = {
     "diversification_score": {
         "name": "Portfolio Diversification Index",
-        "baseline": 0.50,
+        "baseline": 50.0,
         "mitigator_headline": "Robust Cross-Asset Diversification",
         "mitigator_narrative": "A high diversification index moderates idiosyncratic stock risk and provides resilience across market regimes.",
         "mitigator_effect": "Lowers portfolio exposure to individual company shocks and single-sector downturns.",
@@ -85,72 +85,75 @@ FEATURE_METADATA_MAPPING = {
 }
 
 
+def _build_driver(
+    feat_key: str,
+    impact: float,
+    features: dict,
+    is_mitigator: bool
+) -> HumanReadableDriver:
+    """Constructs a HumanReadableDriver for either a risk mitigator or amplifier."""
+    role = "mitigator" if is_mitigator else "amplifier"
+    default_meta = {
+        "name": feat_key.replace("_", " ").title(),
+        "baseline": 0.0,
+        "mitigator_headline": f"Favorable {feat_key.replace('_', ' ').title()} Metric",
+        "mitigator_narrative": "Contributes positively toward moderating total portfolio risk.",
+        "mitigator_effect": "Assists in stabilizing portfolio risk classification.",
+        "amplifier_headline": f"Elevated {feat_key.replace('_', ' ').title()} Risk",
+        "amplifier_narrative": "Contributes toward elevating portfolio risk exposure.",
+        "amplifier_effect": "Elevates overall risk sensitivity."
+    }
+    meta = FEATURE_METADATA_MAPPING.get(feat_key, default_meta)
+    obs_val = float(features.get(feat_key, meta["baseline"]))
+
+    return HumanReadableDriver(
+        feature_key=feat_key,
+        feature_name=meta["name"],
+        impact_score=round(impact, 4),
+        direction="RISK_MITIGATOR" if is_mitigator else "RISK_AMPLIFIER",
+        observed_value=round(obs_val, 4),
+        benchmark_baseline=round(meta["baseline"], 4),
+        headline=meta[f"{role}_headline"],
+        narrative=meta[f"{role}_narrative"],
+        contextual_effect=meta[f"{role}_effect"]
+    )
+
+
 def translate_shap_drivers(
     shap_explanation: dict,
     features: dict
 ) -> Tuple[List[HumanReadableDriver], List[HumanReadableDriver]]:
     """
-    Translates raw SHAP mathematical impacts into structured HumanReadableDriver objects,
-    distinguishing model contribution score, observed metric value, benchmark baseline,
-    headline, narrative, and contextual effect.
+    Translates raw SHAP mathematical impacts into structured HumanReadableDriver objects.
+    explainability_service computes SHAP values for the predicted class:
+    - For HIGH risk predictions, positive impact pushes toward HIGH risk (RISK_AMPLIFIER).
+    - For LOW/MODERATE risk predictions, positive impact pushes toward lower risk (RISK_MITIGATOR).
     """
     mitigators: List[HumanReadableDriver] = []
     amplifiers: List[HumanReadableDriver] = []
 
     pos_contributors = shap_explanation.get("top_positive_contributors", [])
     neg_contributors = shap_explanation.get("top_negative_contributors", [])
+    risk_category = str(shap_explanation.get("risk_category", "LOW")).upper()
+    pos_is_mitigator = risk_category != "HIGH"
 
-    # Process Risk Mitigators (features that pull predicted risk toward LOW/SAFE)
     for c in pos_contributors:
-        feat_key = c.get("feature", "")
-        impact = float(c.get("impact", 0.0))
-        meta = FEATURE_METADATA_MAPPING.get(feat_key, {
-            "name": feat_key.replace("_", " ").title(),
-            "baseline": 0.0,
-            "mitigator_headline": f"Favorable {feat_key.replace('_', ' ').title()} Metric",
-            "mitigator_narrative": "Contributes positively toward moderating total portfolio risk.",
-            "mitigator_effect": "Assists in stabilizing portfolio risk classification."
-        })
+        driver = _build_driver(
+            feat_key=c.get("feature", ""),
+            impact=float(c.get("impact", 0.0)),
+            features=features,
+            is_mitigator=pos_is_mitigator,
+        )
+        (mitigators if pos_is_mitigator else amplifiers).append(driver)
 
-        obs_val = float(features.get(feat_key, meta["baseline"]))
-
-        mitigators.append(HumanReadableDriver(
-            feature_key=feat_key,
-            feature_name=meta["name"],
-            impact_score=round(impact, 4),
-            direction="RISK_MITIGATOR",
-            observed_value=round(obs_val, 4),
-            benchmark_baseline=round(meta["baseline"], 4),
-            headline=meta["mitigator_headline"],
-            narrative=meta["mitigator_narrative"],
-            contextual_effect=meta["mitigator_effect"]
-        ))
-
-    # Process Risk Amplifiers (features that push predicted risk toward HIGH)
     for c in neg_contributors:
-        feat_key = c.get("feature", "")
-        impact = float(c.get("impact", 0.0))
-        meta = FEATURE_METADATA_MAPPING.get(feat_key, {
-            "name": feat_key.replace("_", " ").title(),
-            "baseline": 0.0,
-            "amplifier_headline": f"Elevated {feat_key.replace('_', ' ').title()} Risk",
-            "amplifier_narrative": "Contributes toward elevating portfolio risk exposure.",
-            "amplifier_effect": "Elevates overall risk sensitivity."
-        })
-
-        obs_val = float(features.get(feat_key, meta["baseline"]))
-
-        amplifiers.append(HumanReadableDriver(
-            feature_key=feat_key,
-            feature_name=meta["name"],
-            impact_score=round(impact, 4),
-            direction="RISK_AMPLIFIER",
-            observed_value=round(obs_val, 4),
-            benchmark_baseline=round(meta["baseline"], 4),
-            headline=meta["amplifier_headline"],
-            narrative=meta["amplifier_narrative"],
-            contextual_effect=meta["amplifier_effect"]
-        ))
+        driver = _build_driver(
+            feat_key=c.get("feature", ""),
+            impact=float(c.get("impact", 0.0)),
+            features=features,
+            is_mitigator=not pos_is_mitigator,
+        )
+        (amplifiers if pos_is_mitigator else mitigators).append(driver)
 
     # Sort by impact score magnitude
     mitigators.sort(key=lambda x: abs(x.impact_score), reverse=True)

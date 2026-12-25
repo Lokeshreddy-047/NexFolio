@@ -34,6 +34,7 @@ from app.services.market_data.manager import market_data_manager
 
 # In-memory bounded LRU cache for fast repeated intelligence queries
 _intelligence_cache: OrderedDict[str, Tuple[float, PortfolioIntelligenceResponse]] = OrderedDict()
+_intelligence_cache_lock = asyncio.Lock()
 CACHE_TTL = 60.0  # 60 seconds
 MAX_CACHE_ENTRIES = 256
 
@@ -253,13 +254,14 @@ async def generate_portfolio_intelligence(
     cache_key = f"{user_id}:{port_id}:{holdings_sig}"
 
     now_ts = time.time()
-    if cache_key in _intelligence_cache:
-        cached_time, cached_res = _intelligence_cache[cache_key]
-        if now_ts - cached_time < CACHE_TTL:
-            _intelligence_cache.move_to_end(cache_key)
-            return cached_res
-        else:
-            del _intelligence_cache[cache_key]
+    async with _intelligence_cache_lock:
+        if cache_key in _intelligence_cache:
+            cached_time, cached_res = _intelligence_cache[cache_key]
+            if now_ts - cached_time < CACHE_TTL:
+                _intelligence_cache.move_to_end(cache_key)
+                return cached_res
+            else:
+                del _intelligence_cache[cache_key]
 
     # 1. Data Sufficiency Gate
     if not raw_holdings:
@@ -384,9 +386,10 @@ async def generate_portfolio_intelligence(
         ai_decision_timeline=decision_timeline
     )
 
-    if len(_intelligence_cache) >= MAX_CACHE_ENTRIES:
-        _intelligence_cache.popitem(last=False)
-    _intelligence_cache[cache_key] = (now_ts, response)
+    async with _intelligence_cache_lock:
+        if len(_intelligence_cache) >= MAX_CACHE_ENTRIES:
+            _intelligence_cache.popitem(last=False)
+        _intelligence_cache[cache_key] = (now_ts, response)
     return response
 
 

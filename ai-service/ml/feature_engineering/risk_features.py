@@ -26,8 +26,8 @@ def engineer_risk_metrics(features_dir, rf_annual=0.06):
     
     for w in windows:
         rolling_peak = df.groupby('ticker')['close'].transform(lambda x: x.rolling(window=w).max())
-        current_dd = (df['close'] - rolling_peak) / rolling_peak
-        df[f'rolling_max_drawdown_{w}d'] = df.groupby('ticker')[current_dd.name].transform(
+        df['current_dd'] = (df['close'] - rolling_peak) / rolling_peak
+        df[f'rolling_max_drawdown_{w}d'] = df.groupby('ticker')['current_dd'].transform(
             lambda x: x.rolling(window=w).min()
         )
         
@@ -50,7 +50,7 @@ def engineer_risk_metrics(features_dir, rf_annual=0.06):
         )
 
     print("Cleaning temporary engineering columns...")
-    df = df.drop(columns=['temp_downside_sq', 'cumulative_max', 'temp_excess_return'])
+    df = df.drop(columns=['temp_downside_sq', 'cumulative_max', 'temp_excess_return', 'current_dd'], errors='ignore')
     
     print("Enforcing Phase 5 Data Governance (Masking pre-IPO data)...")
     new_risk_cols = ['drawdown']

@@ -197,7 +197,7 @@ export default function MarketNewsPage() {
           onPortfolioChange={(id) => handlePortfolioChange(id)}
         />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full min-w-0 mx-auto">
+        <main className="flex-1 p-3 sm:p-6 lg:p-8 pb-24 lg:pb-8 space-y-6 max-w-[1600px] w-full min-w-0 mx-auto">
           <MotionContainer className="space-y-6 min-w-0">
           {/* Header Sub-Section */}
           <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4 border-b border-white/[0.08] pb-6 min-w-0">

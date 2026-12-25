@@ -27,7 +27,8 @@ import {
   Sun,
   Moon,
   Laptop,
-  Search
+  Search,
+  Menu
 } from "lucide-react";
 
 interface HeaderProps {
@@ -140,21 +141,31 @@ export function Header({
       {/* Real-Time Market Ticker Ribbon */}
       <MarketTicker />
 
-      <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 md:px-8 bg-white/85 dark:bg-[#030712]/85 backdrop-blur-2xl border-b border-slate-200 dark:border-white/[0.08] transition-colors duration-150">
-        {/* Left: Title & Subtitle */}
-        <div className="flex flex-col min-w-0 pl-12 lg:pl-0 flex-1 mr-4">
-          <h1 className="text-lg md:text-xl font-black tracking-tight text-slate-900 dark:text-white truncate flex items-center gap-2">
-            {title}
-          </h1>
-          {subtitle && (
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate hidden 2xl:block">
-              {subtitle}
-            </p>
-          )}
+      <header className="sticky top-0 z-30 flex items-center justify-between h-14 sm:h-16 px-3 sm:px-4 md:px-8 bg-white/85 dark:bg-[#030712]/85 backdrop-blur-2xl border-b border-slate-200 dark:border-white/[0.08] transition-colors duration-150">
+        {/* Left: Mobile Menu Trigger + Title & Subtitle */}
+        <div className="flex items-center min-w-0 flex-1 mr-2 sm:mr-4 gap-2">
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent("nexfolio:toggle-mobile-nav"))}
+            className="lg:hidden p-2 -ml-1 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors shrink-0"
+            aria-label="Toggle navigation menu"
+          >
+            <Menu size={20} />
+          </button>
+          <div className="flex flex-col min-w-0 flex-1">
+            <h1 className="text-base sm:text-lg md:text-xl font-black tracking-tight text-slate-900 dark:text-white truncate flex items-center gap-2">
+              {title}
+            </h1>
+            {subtitle && (
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate hidden 2xl:block">
+                {subtitle}
+              </p>
+            )}
+          </div>
         </div>
 
         {/* Right: Portfolio Selector & Controls */}
-        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {/* Quick Spotlight Search Trigger */}
           <button
             onClick={() => {
@@ -179,13 +190,13 @@ export function Header({
                 setIsDropdownOpen(!isDropdownOpen);
                 setIsProfileOpen(false);
               }}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] text-slate-800 dark:text-slate-200 text-xs font-semibold hover:border-emerald-500/50 hover:bg-slate-50 dark:hover:bg-white/[0.07] transition-all shadow-sm"
+              className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] text-slate-800 dark:text-slate-200 text-[11px] sm:text-xs font-semibold hover:border-emerald-500/50 hover:bg-slate-50 dark:hover:bg-white/[0.07] transition-all shadow-sm"
             >
               <Briefcase size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span className="max-w-[130px] sm:max-w-[180px] truncate">
-                {activePortfolio?.name || "Select Portfolio"}
+              <span className="max-w-[92px] sm:max-w-[180px] truncate">
+                {activePortfolio?.name || "Portfolio"}
               </span>
-              <ChevronDown size={14} className="text-slate-400" />
+              <ChevronDown size={13} className="text-slate-400 shrink-0" />
             </button>
 
             {/* Dropdown Menu */}
@@ -201,7 +212,7 @@ export function Header({
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.95, y: -6 }}
                     transition={{ type: "spring", damping: 25, stiffness: 350 }}
-                    className="absolute right-0 mt-2 w-64 rounded-2xl bg-white/95 dark:bg-[#070c1a]/95 border border-slate-200 dark:border-white/[0.08] shadow-2xl p-2 z-50 backdrop-blur-xl"
+                    className="absolute right-0 mt-2 w-[calc(100vw-1.5rem)] max-w-[18rem] sm:w-64 rounded-2xl bg-white/95 dark:bg-[#070c1a]/95 border border-slate-200 dark:border-white/[0.08] shadow-2xl p-2 z-50 backdrop-blur-xl"
                   >
                     <div className="px-3 py-2 border-b border-slate-200 dark:border-white/[0.08] mb-1">
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -294,7 +305,7 @@ export function Header({
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.95, y: -6 }}
                     transition={{ type: "spring", damping: 25, stiffness: 350 }}
-                    className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white/95 dark:bg-[#070c1a]/95 border border-slate-200 dark:border-white/[0.08] shadow-2xl p-3 z-50 backdrop-blur-xl space-y-2"
+                    className="fixed inset-x-3 top-24 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-96 rounded-2xl bg-white/95 dark:bg-[#070c1a]/95 border border-slate-200 dark:border-white/[0.08] shadow-2xl p-3 z-50 backdrop-blur-xl space-y-2"
                   >
                     <div className="flex items-center justify-between px-2 py-1 border-b border-slate-200 dark:border-white/[0.08]">
                       <div className="flex items-center gap-2">

@@ -67,8 +67,6 @@ def main():
     for col in removed:
         print(f"  - {col}")
 
-    X = X.fillna(X.median())
-
     y = df["risk_label"]
 
     print(f"\nFinal feature count: {X.shape[1]}")
@@ -81,6 +79,10 @@ def main():
         stratify=y,
         random_state=42
     )
+
+    train_medians = X_train.median()
+    X_train = X_train.fillna(train_medians)
+    X_test = X_test.fillna(train_medians)
 
     print("\nTrain/Test Split")
     print(f"X_train: {X_train.shape}")

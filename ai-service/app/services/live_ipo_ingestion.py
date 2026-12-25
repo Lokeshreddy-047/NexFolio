@@ -54,6 +54,7 @@ class LiveIPOAggregator:
         self._cached_listed: Optional[List[Dict[str, Any]]] = None
         self._last_fetched_at: float = 0.0
         self._cache_ttl_seconds: float = 180.0  # 3 minutes
+        self._lock = asyncio.Lock()
 
         # Core Institutional Reference Database (Dynamically refreshed with live GMP & feeds)
         self._base_database: List[Dict[str, Any]] = [
@@ -660,45 +661,47 @@ class LiveIPOAggregator:
 
     async def get_live_ipos(self, force_refresh: bool = False) -> List[IPOItem]:
         """Returns all tracked Indian IPOs with live Grey Market Premium and AI Risk analysis."""
-        now = time.time()
-        if (
-            not force_refresh
-            and self._cached_ipos is not None
-            and (now - self._last_fetched_at) < self._cache_ttl_seconds
-        ):
-            return [self._to_ipo_item(r) for r in self._cached_ipos]
+        async with self._lock:
+            now = time.time()
+            if (
+                not force_refresh
+                and self._cached_ipos is not None
+                and (now - self._last_fetched_at) < self._cache_ttl_seconds
+            ):
+                return [self._to_ipo_item(r) for r in self._cached_ipos]
 
-        async with httpx.AsyncClient(headers=HEADERS, timeout=10.0, follow_redirects=True) as client:
-            # 1. Fetch live GMP updates from Indian tracker feeds
-            live_gmps = await self._fetch_live_gmp_updates(client)
+            async with httpx.AsyncClient(headers=HEADERS, timeout=10.0, follow_redirects=True) as client:
+                # 1. Fetch live GMP updates from Indian tracker feeds
+                live_gmps = await self._fetch_live_gmp_updates(client)
 
-            # 2. Enrich base records with live GMPs
-            enriched_records = []
-            for r in self._base_database:
-                item_copy = dict(r)
-                if r["id"] in live_gmps:
-                    item_copy["gmp_inr"] = live_gmps[r["id"]]
-                enriched_records.append(item_copy)
+                # 2. Enrich base records with live GMPs
+                enriched_records = []
+                for r in self._base_database:
+                    item_copy = dict(r)
+                    if r["id"] in live_gmps:
+                        item_copy["gmp_inr"] = live_gmps[r["id"]]
+                    enriched_records.append(item_copy)
 
-            self._cached_ipos = enriched_records
-            self._last_fetched_at = now
+                self._cached_ipos = enriched_records
+                self._last_fetched_at = now
 
-            return [self._to_ipo_item(r) for r in self._cached_ipos]
+                return [self._to_ipo_item(r) for r in self._cached_ipos]
 
     async def get_live_listed_performance(self, force_refresh: bool = False) -> List[ListedIPOPosPerformance]:
         """Returns real-time trading performance for newly listed IPOs from live exchange quotes."""
-        now = time.time()
-        if (
-            not force_refresh
-            and self._cached_listed is not None
-            and (now - self._last_fetched_at) < self._cache_ttl_seconds
-        ):
-            return [ListedIPOPosPerformance(**item) for item in self._cached_listed]
+        async with self._lock:
+            now = time.time()
+            if (
+                not force_refresh
+                and self._cached_listed is not None
+                and (now - self._last_fetched_at) < self._cache_ttl_seconds
+            ):
+                return [ListedIPOPosPerformance(**item) for item in self._cached_listed]
 
-        async with httpx.AsyncClient(headers=HEADERS, timeout=10.0, follow_redirects=True) as client:
-            updated_stocks = await self._update_listed_stock_prices(client)
-            self._cached_listed = updated_stocks
-            return [ListedIPOPosPerformance(**item) for item in self._cached_listed]
+            async with httpx.AsyncClient(headers=HEADERS, timeout=10.0, follow_redirects=True) as client:
+                updated_stocks = await self._update_listed_stock_prices(client)
+                self._cached_listed = updated_stocks
+                return [ListedIPOPosPerformance(**item) for item in self._cached_listed]
 
     async def get_live_overview_metrics(self, force_refresh: bool = False) -> IPOOverviewMetrics:
         """Computes top-level KPIs including active bidding issues, capital raised, and top GMP pick."""

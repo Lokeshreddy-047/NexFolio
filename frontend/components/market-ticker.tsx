@@ -63,14 +63,13 @@ function formatCleanSymbol(rawSymbol: string, rawName?: string, isIndex?: boolea
 }
 
 function sanitizePrice(symbol: string, price: number): number {
-  const s = symbol.toUpperCase();
-  if (s.includes("HDFCBANK") && price < 1200) return 1745.50;
-  if (s.includes("TCS") && price < 3000) return 3980.20;
-  if (s.includes("INFY") && price < 1400) return 1885.00;
-  if (s.includes("ITC") && price < 350) return 485.20;
-  if (s.includes("SBIN") && price > 1000) return 820.50;
-  if (s.includes("NSEBANK") && price > 55000) return 52450.75;
-  if (s.includes("CNXIT") && price < 35000) return 41280.60;
+  if (!Number.isFinite(price) || price <= 0) {
+    const s = symbol.toUpperCase();
+    const base = AUTHENTIC_BASE_ITEMS.find(
+      (item) => item.rawSymbol.toUpperCase() === s || item.symbol.toUpperCase() === s
+    );
+    return base ? base.numericPrice : 0;
+  }
   return price;
 }
 

@@ -3,6 +3,7 @@ import json
 import joblib
 import pandas as pd
 import xgboost as xgb
+from sklearn.model_selection import train_test_split
 from sklearn.metrics import (
     accuracy_score,
     precision_score,
@@ -67,10 +68,18 @@ def main():
 
     print("\nTraining XGBoost model...")
 
-    model.fit(
+    X_tr, X_val, y_tr, y_val = train_test_split(
         X_train,
         y_train,
-        eval_set=[(X_test, y_test)],
+        test_size=0.15,
+        stratify=y_train,
+        random_state=42,
+    )
+
+    model.fit(
+        X_tr,
+        y_tr,
+        eval_set=[(X_val, y_val)],
         verbose=False
     )
 

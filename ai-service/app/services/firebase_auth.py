@@ -1,6 +1,7 @@
 import os
 import json
 import time
+import threading
 from typing import Optional, Dict
 import httpx
 import jwt
@@ -13,6 +14,7 @@ GOOGLE_CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoke
 
 _certs_cache: Dict[str, str] = {}
 _certs_expiry: float = 0.0
+_certs_lock = threading.Lock()
 
 
 def _parse_max_age(headers: httpx.Headers, default: int = 3600) -> int:
@@ -37,13 +39,16 @@ async def warmup_google_certs() -> Dict[str, str]:
         async with httpx.AsyncClient(timeout=6.0) as client:
             res = await client.get(GOOGLE_CERTS_URL)
             if res.status_code == 200:
-                _certs_cache = res.json()
+                certs = res.json()
                 max_age = _parse_max_age(res.headers, default=3600)
-                _certs_expiry = now + max_age
-                return _certs_cache
+                with _certs_lock:
+                    _certs_cache = certs
+                    _certs_expiry = now + max_age
+                    return dict(_certs_cache)
     except Exception as exc:
         print(f"[Firebase Auth] Startup warmup for Google public certs warning: {exc}")
-    return _certs_cache
+    with _certs_lock:
+        return dict(_certs_cache)
 
 
 def _fetch_google_public_certs(force_refresh: bool = False) -> Dict[str, str]:
@@ -53,21 +58,25 @@ def _fetch_google_public_certs(force_refresh: bool = False) -> Dict[str, str]:
     """
     global _certs_cache, _certs_expiry
     now = time.time()
-    if not force_refresh and _certs_cache and now < _certs_expiry:
-        return _certs_cache
+    with _certs_lock:
+        if not force_refresh and _certs_cache and now < _certs_expiry:
+            return dict(_certs_cache)
 
     try:
         with httpx.Client(timeout=5.0) as client:
             res = client.get(GOOGLE_CERTS_URL)
             if res.status_code == 200:
-                _certs_cache = res.json()
+                certs = res.json()
                 max_age = _parse_max_age(res.headers, default=3600)
-                _certs_expiry = now + max_age
-                return _certs_cache
+                with _certs_lock:
+                    _certs_cache = certs
+                    _certs_expiry = now + max_age
+                    return dict(_certs_cache)
     except Exception as exc:
         print(f"[Firebase Auth] Failed to fetch Google public certs: {exc}")
 
-    return _certs_cache
+    with _certs_lock:
+        return dict(_certs_cache)
 
 
 def verify_firebase_token(token: str) -> dict:

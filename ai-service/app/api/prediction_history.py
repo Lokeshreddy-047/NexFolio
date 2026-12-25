@@ -1,5 +1,5 @@
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -7,6 +7,7 @@ from bson.errors import InvalidId
 from app.schemas.user import UserPrincipal
 from app.dependencies.auth import get_current_user
 from app.schemas.portfolio_request import PortfolioRequest
+from app.repositories.portfolio_repository import get_portfolio_by_id_and_user
 from app.repositories.prediction_repository import (
     get_predictions_by_user,
     get_prediction_by_id_and_user
@@ -33,6 +34,16 @@ async def save_prediction_endpoint(
     # The authenticated user's verified UID always takes precedence
     authoritative_user_id = current_user.uid
 
+    if payload.portfolio_id:
+        portfolio_doc = await get_portfolio_by_id_and_user(
+            payload.portfolio_id, user_id=authoritative_user_id
+        )
+        if not portfolio_doc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Portfolio not found or access denied."
+            )
+
     return await persist_prediction(
         user_id=authoritative_user_id,
         portfolio_id=payload.portfolio_id,
@@ -42,7 +53,7 @@ async def save_prediction_endpoint(
 
 @router.get("/predictions")
 async def recent_predictions(
-    limit: int = 20,
+    limit: int = Query(20, ge=1, le=100),
     current_user: UserPrincipal = Depends(get_current_user)
 ):
     """

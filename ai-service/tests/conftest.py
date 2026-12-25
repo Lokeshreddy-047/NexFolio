@@ -39,10 +39,17 @@ class MockCursor:
     async def to_list(self, length=None):
         items = list(self._items)
         if self._sort_key:
-            items.sort(
-                key=lambda x: str(x.get(self._sort_key, "")),
-                reverse=(self._sort_dir == -1)
-            )
+            def _sort_val(doc):
+                val = doc.get(self._sort_key)
+                if val is None:
+                    return (1, "")
+                if isinstance(val, (int, float)):
+                    return (0, (0, float(val)))
+                if hasattr(val, "timestamp"):
+                    return (0, (1, val.timestamp()))
+                return (0, (2, str(val)))
+
+            items.sort(key=_sort_val, reverse=(self._sort_dir == -1))
         start = self._skip
         end = start + (self._limit if length is None else min(self._limit, length))
         return [copy.deepcopy(item) for item in items[start:end]]
@@ -59,32 +66,51 @@ class MockInsertResult:
 
 
 class MockSession:
-    def __init__(self):
+    def __init__(self, db=None):
         self.in_transaction = False
+        self._db = db
+        self._snapshot = None
 
     async def __aenter__(self):
         return self
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):
+        if exc_type is not None and self.in_transaction:
+            await self.abort_transaction()
         self.in_transaction = False
 
     def start_transaction(self):
         self.in_transaction = True
+        if self._db is not None:
+            self._snapshot = {
+                name: copy.deepcopy(col._docs)
+                for name, col in self._db._collections().items()
+            }
         return self
 
     async def commit_transaction(self):
         self.in_transaction = False
+        self._snapshot = None
 
     async def abort_transaction(self):
+        if self._db is not None and self._snapshot is not None:
+            for name, docs in self._snapshot.items():
+                col = getattr(self._db, name, None)
+                if col is not None:
+                    col._docs = copy.deepcopy(docs)
         self.in_transaction = False
+        self._snapshot = None
 
     async def end_session(self):
         self.in_transaction = False
 
 
 class MockClient:
+    def __init__(self, db=None):
+        self._db = db
+
     async def start_session(self):
-        return MockSession()
+        return MockSession(self._db)
 
 
 class MockCollection:
@@ -94,17 +120,22 @@ class MockCollection:
     def _matches(self, doc, query):
         for k, v in query.items():
             if isinstance(v, dict):
-                if "$ne" in v:
-                    if str(doc.get(k)) == str(v["$ne"]):
-                        return False
-                elif "$regex" in v:
+                doc_val = doc.get(k)
+                if "$ne" in v and str(doc_val) == str(v["$ne"]):
+                    return False
+                if "$regex" in v:
                     pattern = v["$regex"].lower()
-                    if pattern not in str(doc.get(k, "")).lower():
+                    if pattern not in str(doc_val or "").lower():
                         return False
-                elif "$gte" in v:
-                    doc_val = doc.get(k)
-                    if doc_val is None or doc_val < v["$gte"]:
+                if "$in" in v:
+                    if doc_val not in v["$in"] and str(doc_val) not in [str(x) for x in v["$in"]]:
                         return False
+                if "$gte" in v and (doc_val is None or doc_val < v["$gte"]):
+                    return False
+                if "$gt" in v and (doc_val is None or doc_val <= v["$gt"]):
+                    return False
+                if "$lt" in v and (doc_val is None or doc_val >= v["$lt"]):
+                    return False
             elif k == "_id":
                 if str(doc.get("_id")) != str(v):
                     return False
@@ -194,7 +225,7 @@ class MockCollection:
 
 class MockDatabase:
     def __init__(self):
-        self.client = MockClient()
+        self.client = MockClient(self)
         self.users = MockCollection()
         self.portfolios = MockCollection()
         self.holdings = MockCollection()
@@ -206,6 +237,22 @@ class MockDatabase:
         self.notifications = MockCollection()
         self.audit_logs = MockCollection()
 
+    def _collections(self):
+        return {
+            name: val
+            for name, val in self.__dict__.items()
+            if isinstance(val, MockCollection)
+        }
+
+
+def _reset_rate_limiter():
+    stack = getattr(app, "middleware_stack", None)
+    while stack is not None:
+        if stack.__class__.__name__ == "SlidingWindowRateLimiter":
+            stack._clients.clear()
+            break
+        stack = getattr(stack, "app", None)
+
 
 @pytest.fixture(autouse=True)
 def mock_db():
@@ -213,7 +260,9 @@ def mock_db():
     settings.environment = "test"
     db = MockDatabase()
     set_database(db)
+    _reset_rate_limiter()
     yield db
+    _reset_rate_limiter()
 
 
 @pytest.fixture

@@ -11,6 +11,7 @@ export function middleware(request: NextRequest) {
     '/reports',
     '/transactions',
     '/holdings',
+    '/watchlist',
     '/settings',
   ];
 
@@ -46,6 +47,7 @@ export const config = {
     '/reports/:path*',
     '/transactions/:path*',
     '/holdings/:path*',
+    '/watchlist/:path*',
     '/settings/:path*',
   ],
 };

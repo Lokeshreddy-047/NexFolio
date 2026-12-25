@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import { getApiBaseUrl } from "./api";
 
 export interface StreamTick {
   symbol: string;
@@ -48,11 +49,7 @@ export function useMarketFeed(symbols?: string[]) {
   }, []);
 
   const connectStream = useCallback(() => {
-    const apiBase = (
-      process.env.NEXT_PUBLIC_API_BASE_URL ||
-      process.env.NEXT_PUBLIC_API_URL ||
-      "http://localhost:8000"
-    ).replace(/\/$/, "");
+    const apiBase = getApiBaseUrl();
     const symQuery = symbols && symbols.length > 0 ? `?symbols=${encodeURIComponent(symbols.join(","))}` : "";
     const streamUrl = `${apiBase}/api/v1/markets/stream${symQuery}`;
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "./theme-provider";
@@ -53,18 +53,22 @@ export function Sidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const toggleCollapse = () => setCollapsed(!collapsed);
-  const toggleMobile = () => setMobileOpen(!mobileOpen);
+
+  useEffect(() => {
+    const handleToggle = () => setMobileOpen((prev) => !prev);
+    window.addEventListener("nexfolio:toggle-mobile-nav", handleToggle);
+    return () => window.removeEventListener("nexfolio:toggle-mobile-nav", handleToggle);
+  }, []);
+
+  const mobileBottomItems = [
+    { label: "Home", href: "/dashboard", icon: LayoutDashboard },
+    { label: "Holdings", href: "/holdings", icon: Layers },
+    { label: "Markets", href: "/markets", icon: TrendingUp },
+    { label: "AI", href: "/intelligence", icon: Sparkles },
+  ];
 
   return (
     <>
-      {/* Mobile Floating Menu Button */}
-      <button
-        onClick={toggleMobile}
-        className="lg:hidden fixed top-3 left-3 z-50 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-300 shadow-2xl backdrop-blur-md hover:text-white hover:bg-slate-800 transition-all active:scale-95"
-        aria-label="Toggle navigation menu"
-      >
-        {mobileOpen ? <X size={20} /> : <Menu size={20} />}
-      </button>
 
       {/* 1. Mobile Drawer Navigation with AnimatePresence */}
       <AnimatePresence>
@@ -355,6 +359,40 @@ export function Sidebar() {
           </button>
         </div>
       </aside>
+
+      {/* 3. Mobile Bottom Navigation Bar (< lg) */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 flex items-center justify-around bg-white/95 dark:bg-[#050914]/95 backdrop-blur-xl border-t border-slate-200 dark:border-white/[0.08] px-1.5 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(0,0,0,0.12)]"
+      >
+        {mobileBottomItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-semibold transition-colors min-w-[56px] ${
+                isActive
+                  ? "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              }`}
+            >
+              <Icon size={18} />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          className="flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors min-w-[56px]"
+          aria-label="Open full navigation menu"
+        >
+          <Menu size={18} />
+          <span>More</span>
+        </button>
+      </nav>
     </>
   );
 }

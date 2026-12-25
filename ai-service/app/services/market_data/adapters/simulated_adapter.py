@@ -39,7 +39,7 @@ class SimulatedLiveFeedAdapter(BaseBrokerAdapter):
 
         for sym_raw, row in stock_cache.items():
             sym = SymbolNormalizer.to_canonical(str(sym_raw))
-            base_p = float(row.get("price", 1000.0))
+            base_p = float(row.get("current_price", row.get("price", 1000.0)))
             chg = float(row.get("day_change", 0.0))
             chg_pct = float(row.get("day_change_pct", 0.0))
             vol = int(row.get("volume", 500000))

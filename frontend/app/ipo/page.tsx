@@ -141,7 +141,7 @@ export default function IPOPage() {
           subtitle="Real-time GMP, live subscription velocity, and multi-factor AI risk valuation"
         />
 
-        <main className="flex-1 p-4 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-8 pb-24 lg:pb-8 space-y-6 max-w-[1600px] w-full mx-auto">
           <MotionContainer className="space-y-6">
           {/* Top Page Sub-Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
